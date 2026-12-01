@@ -89,8 +89,17 @@ const STATE: &[&str] = &[
     "systemd",
 ];
 
+/// `name` is an account entry, or a sibling Claude Code writes next to one
+/// (`.credentials.json.bak`, `policy-limits.json.signature.json`).
+fn is_account(name: &str) -> bool {
+    ACCOUNT.iter().any(|entry| {
+        name.strip_prefix(entry)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    })
+}
+
 pub fn classify(name: &str) -> Kind {
-    if ACCOUNT.contains(&name) || name.ends_with(".lock") {
+    if is_account(name) || name.ends_with(".lock") {
         Kind::Account
     } else if STATE.contains(&name) {
         Kind::State
@@ -184,6 +193,25 @@ mod tests {
     fn test_should_classify_credentials_as_account_when_named_so() {
         assert_eq!(classify(".credentials.json"), Kind::Account);
         assert_eq!(classify("server.lock"), Kind::Account);
+    }
+
+    #[test]
+    fn test_should_classify_sibling_as_account_when_it_extends_an_account_entry() {
+        for name in [
+            ".credentials.json.bak",
+            "policy-limits.json.signature.json",
+            "policy-limits.json.signature-iat.json",
+            "policy-limits.json.stamp.json",
+            "remote-settings.json.synced-at",
+        ] {
+            assert_eq!(classify(name), Kind::Account, "{name}");
+        }
+    }
+
+    #[test]
+    fn test_should_keep_config_when_name_only_shares_a_prefix() {
+        assert_eq!(classify("cache-busters"), Kind::Config);
+        assert_eq!(classify("statsigx"), Kind::Config);
     }
 
     #[test]

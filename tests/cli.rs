@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use assert_cmd::Command;
+use predicates::prelude::PredicateBooleanExt;
 use predicates::str::contains;
 use tempfile::TempDir;
 
@@ -306,6 +307,47 @@ fn test_should_warn_and_keep_file_when_link_was_replaced() {
         .success()
         .stderr(contains("no longer a link"));
     assert_eq!(fs::read_to_string(&settings).unwrap(), "local");
+}
+
+#[test]
+fn test_should_prune_link_when_entry_became_an_account_sibling() {
+    let home = Home::new();
+    home.create(&["work"]);
+    let bak = home.profile_home("work").join(".credentials.json.bak");
+    let origin = home.path().join(".claude/.credentials.json.bak");
+    fs::write(&origin, "{}").unwrap();
+    std::os::unix::fs::symlink(&origin, &bak).unwrap();
+
+    home.ccsp()
+        .arg("sync")
+        .assert()
+        .success()
+        .stderr(contains("removed stale link .credentials.json.bak"));
+
+    assert!(fs::symlink_metadata(&bak).is_err());
+}
+
+#[test]
+fn test_should_not_warn_when_account_sibling_is_a_real_file() {
+    let home = Home::new();
+    fs::write(
+        home.path().join(".claude/policy-limits.json.stamp.json"),
+        "{}",
+    )
+    .unwrap();
+    home.create(&["work"]);
+    let stamp = home
+        .profile_home("work")
+        .join("policy-limits.json.stamp.json");
+    fs::write(&stamp, "local").unwrap();
+
+    home.ccsp()
+        .arg("sync")
+        .assert()
+        .success()
+        .stderr(contains("no longer a link").not());
+
+    assert_eq!(fs::read_to_string(&stamp).unwrap(), "local");
 }
 
 #[test]
