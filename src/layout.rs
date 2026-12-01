@@ -41,6 +41,8 @@ const ACCOUNT: &[&str] = &[
     "remote-control",
     "bridge-spawn",
     "ccr",
+    // Rewritten by rename, which replaces a link with a file: keep one per profile.
+    "gh-pr-status-cache.json",
 ];
 
 /// Runtime state, following the list Claude Code itself excludes from config snapshots.
@@ -66,7 +68,6 @@ const STATE: &[&str] = &[
     "traces",
     "startup-perf",
     "mcp-discovery-cache",
-    "gh-pr-status-cache.json",
     "tasks",
     "local",
     "antproto.json",
@@ -193,6 +194,7 @@ mod tests {
     fn test_should_classify_credentials_as_account_when_named_so() {
         assert_eq!(classify(".credentials.json"), Kind::Account);
         assert_eq!(classify("server.lock"), Kind::Account);
+        assert_eq!(classify("gh-pr-status-cache.json"), Kind::Account);
     }
 
     #[test]
